@@ -252,6 +252,38 @@
     </div>
   </section>
 
+  <!-- プルボックス選定 -->
+  <section class="card">
+    <h2>4. プルボックスのサイズ選定</h2>
+
+    <div class="limit-group" id="pbModeGroup" style="margin-bottom:6px">
+      <label data-m="straight"><input type="radio" name="pbmode" value="straight">直線引き(まっすぐ通す)</label>
+      <label data-m="angle"><input type="radio" name="pbmode" value="angle">直角・U引き(曲げて通す)</label>
+    </div>
+
+    <table class="cables">
+      <thead>
+        <tr>
+          <th style="width:200px">電線管の種類</th>
+          <th style="width:130px">呼び</th>
+          <th style="width:90px">本数</th>
+          <th style="width:60px"></th>
+        </tr>
+      </thead>
+      <tbody id="pbRows"></tbody>
+    </table>
+    <button class="add" id="pbAddRow">＋ 電線管を追加</button>
+
+    <div id="pbResult"></div>
+
+    <p class="note">
+      内線規程・JISの一般的な考え方に基づく<b>目安寸法</b>です。<br>
+      ・<b>直線引き</b>:引き通し方向の内のり長さ ≧ <b>最大管の呼び径 × 8</b><br>
+      ・<b>直角・U引き</b>:屈曲面の内のり寸法 ≧ <b>最大管の呼び径 × 6 ＋ 他の管の呼び径の合計</b><br>
+      ※ 深さは接続具(コネクタ・ロックナット等)が納まる寸法を目安に表示しています。ケーブルの最小曲げ半径が大きい場合はそちらが支配する場合があります。正式には内線規程・キャリア仕様で確認してください。
+    </p>
+  </section>
+
   <p class="note">
     ※ 本ツールの管内径・ケーブル外径は JIS・内線規程・メーカーカタログ等に基づく<b>概算参考値</b>です。
     正式な設計・申請には必ず使用製品のカタログ値および適用基準(内線規程・電技解釈・キャリア仕様書等)を確認してください。
@@ -908,27 +940,10 @@ document.getElementById("customPct").addEventListener("change", () => {
 });
 document.getElementById("customPct").addEventListener("click", e => e.stopPropagation());
 
-/* ================= 保存・復元 ================= */
-function save() {
-  try {
-    localStorage.setItem(LS_KEY, JSON.stringify({
-      rows, limitMode, visiblePipes, customPct: document.getElementById("customPct").value
-    }));
-  } catch (e) { /* file:// で不可の環境は無視 */ }
-}
-function load() {
-  try {
-    const j = JSON.parse(localStorage.getItem(LS_KEY));
-    if (j && Array.isArray(j.rows)) {
-      rows = j.rows.filter(r => CABLE_DB[r.cat]);
-      limitMode = j.limitMode || "32";
-      if (Array.isArray(j.visiblePipes)) {
-        visiblePipes = j.visiblePipes.filter(n => CONDUIT_DB.some(s => s.name === n));
-      }
-      if (j.customPct) document.getElementById("customPct").value = j.customPct;
-    }
-  } catch (e) { /* 無視 */ }
-}
+/* ================= 保存・復元 =================
+   ページを開くたびに毎回リセットする仕様のため、保存・復元は行わない(あえての no-op)。 */
+function save() {}
+function load() {}
 
 /* ================= ボタン ================= */
 document.getElementById("addRow").onclick = () => { rows.push(defaultRow()); render(); };
@@ -936,18 +951,152 @@ document.getElementById("resetBtn").onclick = () => {
   if (confirm("入力内容を全てクリアしますか?")) {
     rows = []; limitMode = "32";
     visiblePipes = CONDUIT_DB.filter(s => s.show).map(s => s.name);
-    syncLimitUI(); renderPipeToggle(); render();
+    pbRows = [pbDefaultRow()]; pbMode = "straight";
+    syncLimitUI(); syncPbModeUI(); renderPipeToggle(); render(); renderPb();
   }
 };
 document.getElementById("printBtn").onclick = () => window.print();
 
+/* ================= プルボックス選定 ================= */
+let pbRows = [];               // {name(電線管名), count}
+let pbMode = "straight";       // "straight" | "angle"
+const PB_STD = [100,150,200,250,300,350,400,450,500,600,700,800,900,1000,1200];
+const PB_DEPTH_STD = [100,150,200,250,300];
+
+function pbNominal(name) {          // "G22"→22, "PF16"→16 の呼び径
+  const m = name.match(/\d+/);
+  return m ? parseInt(m[0], 10) : 0;
+}
+function roundUpTo(v, arr) {
+  for (const s of arr) if (s >= v) return s;
+  return Math.ceil(v / 100) * 100;  // 表の最大を超えたら100mm単位で切上げ
+}
+function pbDefaultRow() {
+  const first = CONDUIT_DB.find(s => s.show) || CONDUIT_DB[0];
+  return { name: first.name, sizeIdx: 0, count: 1 };
+}
+
+const pbTbody = document.getElementById("pbRows");
+function renderPbRows() {
+  pbTbody.innerHTML = "";
+  pbRows.forEach((r, i) => {
+    const series = CONDUIT_DB.find(s => s.name === r.name) || CONDUIT_DB[0];
+    const tr = document.createElement("tr");
+
+    // 管種
+    const tdT = document.createElement("td");
+    const selT = document.createElement("select");
+    CONDUIT_DB.forEach(s => selT.add(new Option(s.name, s.name, false, s.name === r.name)));
+    selT.onchange = () => { r.name = selT.value; r.sizeIdx = 0; renderPb(); };
+    tdT.appendChild(selT);
+
+    // 呼び
+    const tdS = document.createElement("td");
+    const selS = document.createElement("select");
+    series.sizes.forEach((sz, idx) => selS.add(new Option(sz[0], idx, false, idx === r.sizeIdx)));
+    selS.onchange = () => { r.sizeIdx = +selS.value; renderPb(); };
+    tdS.appendChild(selS);
+
+    // 本数
+    const tdN = document.createElement("td");
+    const selN = document.createElement("select");
+    for (let k = 1; k <= 10; k++) selN.add(new Option(k, k, false, r.count === k));
+    if (r.count > 10) selN.add(new Option(r.count, r.count, false, true));
+    selN.add(new Option("11以上…", "manual"));
+    selN.onchange = () => {
+      if (selN.value === "manual") {
+        const inN = numInput(r.count, v => { r.count = Math.max(1, Math.round(v)); renderPb(); }, 60);
+        inN.min = 1; inN.step = 1; selN.replaceWith(inN); inN.focus(); inN.select();
+      } else { r.count = +selN.value; renderPb(); }
+    };
+    tdN.appendChild(selN);
+
+    // 削除
+    const tdDel = document.createElement("td");
+    const bDel = document.createElement("button");
+    bDel.className = "del"; bDel.textContent = "削除";
+    bDel.onclick = () => { pbRows.splice(i, 1); renderPb(); };
+    tdDel.appendChild(bDel);
+
+    tr.append(tdT, tdS, tdN, tdDel);
+    pbTbody.appendChild(tr);
+  });
+}
+
+function renderPbResult() {
+  const box = document.getElementById("pbResult");
+
+  // 全電線管の呼び径を本数展開して集める
+  const sizes = [];
+  pbRows.forEach(r => {
+    const series = CONDUIT_DB.find(s => s.name === r.name);
+    if (!series) return;
+    const nm = series.sizes[r.sizeIdx] ? series.sizes[r.sizeIdx][0] : series.sizes[0][0];
+    const nominal = pbNominal(nm);
+    for (let k = 0; k < r.count; k++) sizes.push(nominal);
+  });
+
+  if (sizes.length === 0) {
+    box.innerHTML = '<p class="empty-msg">電線管を追加すると必要なプルボックス寸法を計算します。</p>';
+    return;
+  }
+
+  sizes.sort((a, b) => b - a);
+  const dMax = sizes[0];
+  const sumOther = sizes.slice(1).reduce((s, v) => s + v, 0);
+  const sumAll = sizes.reduce((s, v) => s + v, 0);
+
+  let govLabel, govVal, formula, sideA, sideB;
+  if (pbMode === "straight") {
+    govVal = 8 * dMax;
+    govLabel = "引き通し方向の内のり長さ";
+    formula = `8 × ${dMax}(最大管の呼び) = <b>${govVal}mm 以上</b>`;
+    sideA = roundUpTo(govVal, PB_STD);                 // 長さ
+    sideB = roundUpTo(Math.max(dMax, sumAll), PB_STD); // 幅(管を並べる)
+  } else {
+    govVal = 6 * dMax + sumOther;
+    govLabel = "屈曲面の内のり寸法(縦・横とも)";
+    formula = `6 × ${dMax}(最大管) ＋ ${sumOther}(他の管の呼びの合計) = <b>${govVal}mm 以上</b>`;
+    sideA = roundUpTo(govVal, PB_STD);
+    sideB = sideA;
+  }
+  const depth = roundUpTo(dMax + 40, PB_DEPTH_STD);
+
+  box.innerHTML =
+    '<div class="total-bar" style="flex-direction:column;align-items:flex-start;gap:8px">' +
+      `<div>${govLabel}: <span class="big">${govVal}</span> mm 以上</div>` +
+      `<div style="font-size:12px;color:var(--sub)">計算式: ${formula}</div>` +
+      `<div style="margin-top:4px">推奨プルボックス(標準品への切上げ): ` +
+        `<b style="font-size:18px;color:var(--accent)">${sideA} × ${sideB} × 深さ${depth}</b> mm</div>` +
+      `<div style="font-size:12px;color:var(--sub)">収容する電線管: 計${sizes.length}本(最大 呼び${dMax})</div>` +
+    '</div>';
+}
+
+function renderPb() { renderPbRows(); renderPbResult(); }
+
+function syncPbModeUI() {
+  document.querySelectorAll("#pbModeGroup label").forEach(l => {
+    const on = l.dataset.m === pbMode;
+    l.classList.toggle("active", on);
+    l.querySelector("input[type=radio]").checked = on;
+  });
+}
+document.querySelectorAll("#pbModeGroup input[type=radio]").forEach(rb => {
+  rb.addEventListener("change", () => { pbMode = rb.value; syncPbModeUI(); renderPb(); });
+});
+document.getElementById("pbAddRow").onclick = () => { pbRows.push(pbDefaultRow()); renderPb(); };
+
 /* ================= 初期化 ================= */
+try { localStorage.removeItem(LS_KEY); localStorage.removeItem("cable-fill-calc-v1"); } catch (e) {}
 load();
 if (rows.length === 0) rows = [defaultRow()];
+if (pbRows.length === 0) pbRows = [pbDefaultRow()];
 syncLimitUI();
+syncPbModeUI();
 renderPipeToggle();
 renderSpecTable();
 render();
+renderPb();
 
 /* PWA: Webサーバー経由(https)のときだけオフライン対応を有効化。file://直開きでも通常動作する */
 if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
