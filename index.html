@@ -908,27 +908,10 @@ document.getElementById("customPct").addEventListener("change", () => {
 });
 document.getElementById("customPct").addEventListener("click", e => e.stopPropagation());
 
-/* ================= 保存・復元 ================= */
-function save() {
-  try {
-    localStorage.setItem(LS_KEY, JSON.stringify({
-      rows, limitMode, visiblePipes, customPct: document.getElementById("customPct").value
-    }));
-  } catch (e) { /* file:// で不可の環境は無視 */ }
-}
-function load() {
-  try {
-    const j = JSON.parse(localStorage.getItem(LS_KEY));
-    if (j && Array.isArray(j.rows)) {
-      rows = j.rows.filter(r => CABLE_DB[r.cat]);
-      limitMode = j.limitMode || "32";
-      if (Array.isArray(j.visiblePipes)) {
-        visiblePipes = j.visiblePipes.filter(n => CONDUIT_DB.some(s => s.name === n));
-      }
-      if (j.customPct) document.getElementById("customPct").value = j.customPct;
-    }
-  } catch (e) { /* 無視 */ }
-}
+/* ================= 保存・復元 =================
+   ページを開くたびに毎回リセットする仕様のため、保存・復元は行わない(あえての no-op)。 */
+function save() {}
+function load() {}
 
 /* ================= ボタン ================= */
 document.getElementById("addRow").onclick = () => { rows.push(defaultRow()); render(); };
@@ -942,6 +925,7 @@ document.getElementById("resetBtn").onclick = () => {
 document.getElementById("printBtn").onclick = () => window.print();
 
 /* ================= 初期化 ================= */
+try { localStorage.removeItem(LS_KEY); localStorage.removeItem("cable-fill-calc-v1"); } catch (e) {}
 load();
 if (rows.length === 0) rows = [defaultRow()];
 syncLimitUI();
