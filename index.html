@@ -646,6 +646,17 @@ const CABLE_INFO = {
   CUSTOM_F: "リストにない平形ケーブル用。品名とカタログの幅×厚を入力してください(断面積=幅×厚)。",
 };
 
+/* ================= 電線管解説 ================= */
+const CONDUIT_INFO = {
+  "PF管": "【プラスチック電線管】屋内向けの標準電線管。硬質ビニール製の直管。最も一般的で安価。壁内・天井内の埋込配線に広く使用される。",
+  "硬質ビニル電線管(VE管)": "【硬質ビニル電線管】屋外向けの標準電線管。耐候性と低烟性に優れ、紫外線や雨による劣化に強い。屋外露出配線・ポール配線に適している。",
+  "厚鋼電線管(G管)": "【厚鋼電線管】鋼製で最も強度が高い電線管。機械的損傷が多い場所(工場・戸外の埋設配線)に使用。配線の損傷防止が目的。重量がある。",
+  "FEP(波付硬質合成樹脂管)": "【波付硬質合成樹脂管】波状でフレキシブルなため曲げやすい管。配管の曲がり部やケーブルの取り出し口(カ)に使用。屋外露出向けで耐候性良好。",
+  "CD管": "【可とう性電線管】金属製(鋼)のらせん波状管。適度な柔軟性と耐候性を兼ねる。露出配線の曲げが多い部分に使用。",
+  "C管": "【硬質ポリ塩化ビニル管(C管)】かつて屋内用として一般的だった。現在はPF管がメイン。",
+  "E管": "【薄鋼電線管(E管)】壁厚が薄い鋼製管。屋内埋込用。現在はあまり使用されない。",
+};
+
 /* ================= 電線管データ(内径mm・参考値) =================
    使用頻度順。show:true が標準表示、それ以外はトグルで表示 */
 const CONDUIT_DB = [
@@ -914,7 +925,11 @@ function renderSpecTable() {
   const wrap = document.getElementById("specTable");
   let html = "";
   CONDUIT_DB.forEach(series => {
-    html += `<table><caption style="text-align:left;font-weight:700;padding:6px 0 2px">${series.name}</caption><tr><th>呼び</th>`;
+    html += `<table><caption style="text-align:left;font-weight:700;padding:6px 0 2px">${series.name}</caption>`;
+    if (CONDUIT_INFO[series.name]) {
+      html += `<tr><td colspan="20" style="padding:6px;font-size:13px;color:var(--sub);border:none;background:none">${CONDUIT_INFO[series.name]}</td></tr>`;
+    }
+    html += `<tr><th>呼び</th>`;
     series.sizes.forEach(([nm]) => html += `<th>${nm}</th>`);
     html += "</tr><tr><td>内径 mm</td>";
     series.sizes.forEach(([, id]) => html += `<td>${id}</td>`);
