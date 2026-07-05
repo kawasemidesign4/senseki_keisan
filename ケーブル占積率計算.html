@@ -1,0 +1,1115 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ケーブル占積率計算 - 電線管選定ツール</title>
+<meta name="theme-color" content="#0e7490">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --card: #ffffff;
+    --ink: #1f2a37;
+    --sub: #6b7280;
+    --line: #d9dfe7;
+    --accent: #0e7490;
+    --accent-soft: #e0f2f7;
+    --ok: #15803d;
+    --ok-bg: #dcfce7;
+    --ng: #b91c1c;
+    --ng-bg: #fee2e2;
+    --best: #92400e;
+    --best-bg: #fef3c7;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Yu Gothic UI", "Meiryo", "Hiragino Kaku Gothic ProN", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 14px;
+  }
+  header {
+    background: linear-gradient(120deg, #0f3a4a, #0e7490);
+    color: #fff;
+    padding: 16px 24px;
+  }
+  header h1 { margin: 0; font-size: 20px; }
+  header p { margin: 4px 0 0; font-size: 12px; opacity: .85; }
+  main { max-width: 1100px; margin: 0 auto; padding: 16px 20px 60px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px 18px;
+    margin-top: 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.05);
+  }
+  .card h2 {
+    margin: 0 0 12px;
+    font-size: 15px;
+    color: var(--accent);
+    border-left: 4px solid var(--accent);
+    padding-left: 8px;
+  }
+  table.cables { width: 100%; border-collapse: collapse; }
+  table.cables th, table.cables td {
+    border-bottom: 1px solid var(--line);
+    padding: 6px 8px;
+    text-align: left;
+    vertical-align: middle;
+  }
+  table.cables th { font-size: 12px; color: var(--sub); font-weight: 600; background: #fafbfc; }
+  select, input[type=number], input[type=text] {
+    font: inherit;
+    padding: 5px 8px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: #fff;
+    color: var(--ink);
+  }
+  input[type=number] { width: 80px; text-align: right; }
+  input.name-input { width: 150px; }
+  select:focus, input:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+  button {
+    font: inherit;
+    border: none;
+    border-radius: 6px;
+    padding: 7px 14px;
+    cursor: pointer;
+  }
+  button.add { background: var(--accent); color: #fff; margin-top: 10px; }
+  button.add:hover { background: #0c657e; }
+  button.del { background: #fff; color: var(--ng); border: 1px solid var(--line); padding: 4px 10px; }
+  button.del:hover { background: var(--ng-bg); }
+  button.ghost { background: #fff; border: 1px solid var(--line); color: var(--sub); }
+  button.ghost:hover { background: #f1f5f9; }
+  button.info-btn {
+    background: #fff; border: 1px solid var(--line); color: var(--accent);
+    border-radius: 50%; width: 24px; height: 24px; padding: 0;
+    font-weight: 700; margin-left: 6px; vertical-align: middle;
+  }
+  button.info-btn:hover, button.info-btn.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  tr.info-row td {
+    background: var(--accent-soft);
+    font-size: 12px; color: #0c4a5e; line-height: 1.7;
+    padding: 8px 12px;
+  }
+  .toolbar { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; flex-wrap: wrap; }
+  .area-cell { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .total-bar {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+    padding: 12px 14px;
+    background: var(--accent-soft);
+    border-radius: 8px;
+  }
+  .total-bar .big { font-size: 22px; font-weight: 700; color: var(--accent); }
+  .limit-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .limit-group label {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 6px 12px; border: 1px solid var(--line); border-radius: 20px;
+    background: #fff; cursor: pointer; user-select: none;
+  }
+  .limit-group label.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .limit-group input[type=radio] { display: none; }
+  .limit-group input.custom-pct { width: 64px; }
+  .note { font-size: 12px; color: var(--sub); margin-top: 8px; line-height: 1.7; }
+  /* 結果表 */
+  .series-block { margin-top: 14px; }
+  .series-head {
+    display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap;
+    margin-bottom: 6px;
+  }
+  .series-head .sname { font-weight: 700; font-size: 14px; }
+  .series-head .rec { font-size: 13px; }
+  .series-head .rec b { color: var(--best); font-size: 16px; }
+  .series-head .none { color: var(--ng); font-size: 13px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 5px 9px;
+    font-size: 12px;
+    line-height: 1.5;
+    text-align: center;
+    min-width: 72px;
+    background: #fff;
+  }
+  .chip .pct { display: block; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .chip.ok { background: var(--ok-bg); border-color: #86dfa8; }
+  .chip.ok .pct { color: var(--ok); }
+  .chip.ng { background: var(--ng-bg); border-color: #f3b4b4; }
+  .chip.ng .pct { color: var(--ng); }
+  .chip.best { background: var(--best-bg); border-color: #f0c24b; box-shadow: 0 0 0 2px #f0c24b inset; }
+  .chip.best .pct { color: var(--best); }
+  .chip .badge { display:block; font-size: 10px; color: var(--best); font-weight: 700; }
+  .empty-msg { color: var(--sub); padding: 12px 0; }
+  details.spec { margin-top: 14px; }
+  details.spec summary { cursor: pointer; color: var(--accent); font-size: 13px; }
+  details.spec table { border-collapse: collapse; margin-top: 8px; font-size: 12px; }
+  details.spec th, details.spec td { border: 1px solid var(--line); padding: 4px 8px; text-align: right; }
+  details.spec th { background: #fafbfc; }
+  .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  @media (max-width: 640px) {
+    body { font-size: 13px; }
+    header { padding: 12px 14px; }
+    header h1 { font-size: 16px; }
+    main { padding: 8px 8px 40px; }
+    .card { padding: 12px 10px; border-radius: 8px; }
+    table.cables { min-width: 560px; } /* 横スクロールで全列を確保 */
+    table.cables th, table.cables td { padding: 5px 5px; }
+    input[type=number] { width: 62px; }
+    input.name-input { width: 110px; }
+    .total-bar { gap: 10px; padding: 10px; }
+    .total-bar .big { font-size: 18px; }
+    .limit-group label { padding: 5px 9px; font-size: 12px; }
+    .chip { min-width: 58px; font-size: 11px; padding: 4px 6px; }
+    button.add { width: 100%; }
+  }
+  @media print {
+    header { background: none; color: var(--ink); border-bottom: 2px solid var(--ink); }
+    .toolbar, button, .no-print, tr.info-row { display: none !important; }
+    .card { box-shadow: none; break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>ケーブル占積率計算 ─ 電線管選定ツール</h1>
+  <p>収容ケーブルの合計断面積から、各種電線管の占積率を計算して最適サイズを提案します</p>
+</header>
+<main>
+
+  <!-- ケーブル入力 -->
+  <section class="card">
+    <h2>1. 収容するケーブル</h2>
+    <div class="table-scroll">
+    <table class="cables">
+      <thead>
+        <tr>
+          <th style="width:170px">種類</th>
+          <th style="width:200px">サイズ / 品名</th>
+          <th style="width:110px">外径 [mm]</th>
+          <th style="width:90px">条数</th>
+          <th style="width:120px" class="area-cell">断面積 [mm²]</th>
+          <th style="width:60px"></th>
+        </tr>
+      </thead>
+      <tbody id="cableRows"></tbody>
+    </table>
+    </div>
+    <button class="add" id="addRow">＋ ケーブルを追加</button>
+
+    <div class="total-bar">
+      <div>合計断面積 <span class="big" id="totalArea">0</span> mm²</div>
+      <div style="font-size:12px;color:var(--sub)">計 <span id="totalCount">0</span> 条</div>
+    </div>
+    <p class="note">
+      ※ IV・HIV・EM-IE・CV(単心〜4心)・CVD/CVT/CVQ・CVV・EM-CEE・FCPEVの外径は<b>フジクラ・ダイヤケーブルのカタログ・仕様書値(約mm)</b>です。VVF・光・AE・CPEV・LAN・同軸は代表的な概算値です。<br>
+      ※ 外径欄は<b>直接編集できます</b>(編集した値で再計算されます)。他メーカー使用時はカタログ値に書き換えてください。<br>
+      ※ CVD・CVT・CVQ(より合わせ)は単心外径を入力し、断面積 = 単心2・3・4本分で計算します(内線規程の考え方)。<br>
+      ※ VVF・光ドロップなどの平型は 幅×厚 で入力し、断面積 = 幅×厚 で計算します。リストにない平型は「カスタム(平型)」を使用してください。
+    </p>
+  </section>
+
+  <!-- 占積率上限 -->
+  <section class="card">
+    <h2>2. 占積率の上限</h2>
+    <div class="limit-group" id="limitGroup">
+      <label data-v="32"><input type="radio" name="limit" value="32">32%(電線が異なる太さ・原則)</label>
+      <label data-v="48"><input type="radio" name="limit" value="48">48%(同一太さ・同一種類のみ)</label>
+      <label data-v="custom"><input type="radio" name="limit" value="custom">任意
+        <input type="number" class="custom-pct" id="customPct" value="40" min="1" max="100" step="1">%</label>
+    </div>
+    <p class="note">
+      内線規程では、金属管・合成樹脂管に収める電線の被覆を含む断面積の総和は、管内断面積の
+      <b>32%以下</b>(太さが異なる電線を収める場合)、同一太さ・同一種類の電線のみの場合は<b>48%以下</b>が目安です。
+      FEP 管や通信・光ケーブルは発注者(キャリア)基準で別途指定される場合があるため「任意」で設定してください。
+    </p>
+  </section>
+
+  <!-- 結果 -->
+  <section class="card">
+    <h2>3. 電線管の選定結果(占積率)</h2>
+    <div class="limit-group no-print" id="pipeToggle" style="margin-bottom:4px"></div>
+    <p class="note no-print" style="margin-top:2px">よく使うPF管・VE管を標準表示しています。他の管種は必要なときにクリックで表示できます。</p>
+    <div id="results"><p class="empty-msg">ケーブルを追加すると計算結果が表示されます。</p></div>
+
+    <details class="spec">
+      <summary>電線管の内径・内断面積 一覧(参考値)</summary>
+      <div id="specTable"></div>
+    </details>
+
+    <div class="toolbar no-print">
+      <button class="ghost" id="printBtn">印刷 / PDF保存</button>
+      <button class="ghost" id="resetBtn">全てクリア</button>
+    </div>
+  </section>
+
+  <!-- プルボックス選定 -->
+  <section class="card">
+    <h2>4. プルボックスのサイズ選定</h2>
+
+    <div class="limit-group" id="pbModeGroup" style="margin-bottom:6px">
+      <label data-m="straight"><input type="radio" name="pbmode" value="straight">直線引き(まっすぐ通す)</label>
+      <label data-m="angle"><input type="radio" name="pbmode" value="angle">直角・U引き(曲げて通す)</label>
+    </div>
+
+    <div class="table-scroll">
+    <table class="cables">
+      <thead>
+        <tr>
+          <th style="width:200px">電線管の種類</th>
+          <th style="width:130px">呼び</th>
+          <th style="width:90px">本数</th>
+          <th style="width:60px"></th>
+        </tr>
+      </thead>
+      <tbody id="pbRows"></tbody>
+    </table>
+    </div>
+    <button class="add" id="pbAddRow">＋ 電線管を追加</button>
+
+    <div id="pbResult"></div>
+
+    <p class="note">
+      内線規程・JISの一般的な考え方に基づく<b>目安寸法</b>です。<br>
+      ・<b>直線引き</b>:引き通し方向の内のり長さ ≧ <b>最大管の呼び径 × 8</b><br>
+      ・<b>直角・U引き</b>:屈曲面の内のり寸法 ≧ <b>最大管の呼び径 × 6 ＋ 他の管の呼び径の合計</b><br>
+      ※ 深さは接続具(コネクタ・ロックナット等)が納まる寸法を目安に表示しています。ケーブルの最小曲げ半径が大きい場合はそちらが支配する場合があります。正式には内線規程・キャリア仕様で確認してください。
+    </p>
+  </section>
+
+  <p class="note">
+    ※ 本ツールの管内径・ケーブル外径は JIS・内線規程・メーカーカタログ等に基づく<b>概算参考値</b>です。
+    正式な設計・申請には必ず使用製品のカタログ値および適用基準(内線規程・電技解釈・キャリア仕様書等)を確認してください。
+  </p>
+</main>
+
+<script>
+"use strict";
+
+/* ================= ケーブルデータ =================
+   d: 仕上外径mm(円形) / d1: 単心外径mm(CVT: 面積=3×単心)
+   w,h: 平型の幅×厚mm(面積=w×h)
+   値は代表カタログの概算。UI上で編集可能。 */
+const CABLE_DB = {
+  "IV": {
+    label: "IV(600Vビニル絶縁電線)",
+    items: [
+      { s: "1.6mm",  d: 3.2 },
+      { s: "2.0mm",  d: 3.6 },
+      { s: "2.6mm",  d: 4.6 },
+      { s: "2sq",    d: 3.4 },
+      { s: "3.5sq",  d: 4.0 },
+      { s: "5.5sq",  d: 5.0 },
+      { s: "8sq",    d: 6.0 },
+      { s: "14sq",   d: 7.6 },
+      { s: "22sq",   d: 9.2 },
+      { s: "38sq",   d: 11.5 },
+      { s: "60sq",   d: 14.0 },
+      { s: "100sq",  d: 17.0 },
+      { s: "150sq",  d: 21.0 },
+      { s: "200sq",  d: 23.0 },
+      { s: "250sq",  d: 26.0 },
+      { s: "325sq",  d: 29.0 },
+    ],
+  },
+  "HIV": {
+    label: "HIV(耐熱ビニル絶縁電線)",
+    items: [
+      { s: "1.6mm",  d: 3.2 },
+      { s: "2.0mm",  d: 3.6 },
+      { s: "2.6mm",  d: 4.6 },
+      { s: "2sq",    d: 3.4 },
+      { s: "3.5sq",  d: 4.0 },
+      { s: "5.5sq",  d: 5.0 },
+      { s: "8sq",    d: 6.0 },
+      { s: "14sq",   d: 7.6 },
+      { s: "22sq",   d: 9.2 },
+      { s: "38sq",   d: 11.5 },
+      { s: "60sq",   d: 14.0 },
+      { s: "100sq",  d: 17.0 },
+    ],
+  },
+  "EMIE": {
+    label: "EM-IE(エコ・IV相当)",
+    items: [
+      { s: "1.6mm",  d: 3.2 },
+      { s: "2.0mm",  d: 3.6 },
+      { s: "2.6mm",  d: 4.6 },
+      { s: "2sq",    d: 3.4 },
+      { s: "3.5sq",  d: 4.0 },
+      { s: "5.5sq",  d: 5.0 },
+      { s: "8sq",    d: 5.6 },
+      { s: "14sq",   d: 6.8 },
+      { s: "22sq",   d: 8.4 },
+      { s: "38sq",   d: 10.5 },
+      { s: "60sq",   d: 13.0 },
+      { s: "100sq",  d: 17.0 },
+    ],
+  },
+  "VVF": {
+    label: "VVF(平型)",
+    items: [
+      { s: "1.6mm 2C", w: 9.6,  h: 4.6 },
+      { s: "1.6mm 3C", w: 14.2, h: 4.6 },
+      { s: "2.0mm 2C", w: 10.4, h: 5.0 },
+      { s: "2.0mm 3C", w: 15.4, h: 5.0 },
+      { s: "2.6mm 2C", w: 11.4, h: 5.4 },
+      { s: "2.6mm 3C", w: 17.0, h: 5.4 },
+    ],
+  },
+  "CV1": {
+    label: "CV 単心",
+    items: [
+      { s: "2sq",   d: 6.4 },
+      { s: "3.5sq", d: 7.0 },
+      { s: "5.5sq", d: 8.0 },
+      { s: "8sq",   d: 8.6 },
+      { s: "14sq",  d: 9.4 },
+      { s: "22sq",  d: 11.0 },
+      { s: "38sq",  d: 13.0 },
+      { s: "60sq",  d: 15.5 },
+      { s: "100sq", d: 19.0 },
+      { s: "150sq", d: 22.0 },
+      { s: "200sq", d: 26.0 },
+      { s: "250sq", d: 28.0 },
+      { s: "325sq", d: 31.0 },
+    ],
+  },
+  "CV2": {
+    label: "CV 2心",
+    items: [
+      { s: "2sq",   d: 10.5 },
+      { s: "3.5sq", d: 11.5 },
+      { s: "5.5sq", d: 13.5 },
+      { s: "8sq",   d: 15.0 },
+      { s: "14sq",  d: 16.5 },
+      { s: "22sq",  d: 19.5 },
+      { s: "38sq",  d: 24.0 },
+      { s: "60sq",  d: 29.0 },
+      { s: "100sq", d: 37.0 },
+      { s: "150sq", d: 43.0 },
+      { s: "200sq", d: 50.0 },
+      { s: "250sq", d: 54.0 },
+      { s: "325sq", d: 60.0 },
+    ],
+  },
+  "CV3": {
+    label: "CV 3心",
+    items: [
+      { s: "2sq",   d: 11.0 },
+      { s: "3.5sq", d: 12.5 },
+      { s: "5.5sq", d: 14.5 },
+      { s: "8sq",   d: 16.0 },
+      { s: "14sq",  d: 17.5 },
+      { s: "22sq",  d: 21.0 },
+      { s: "38sq",  d: 25.0 },
+      { s: "60sq",  d: 31.0 },
+      { s: "100sq", d: 40.0 },
+      { s: "150sq", d: 46.0 },
+      { s: "200sq", d: 54.0 },
+      { s: "250sq", d: 58.0 },
+      { s: "325sq", d: 65.0 },
+    ],
+  },
+  "CV4": {
+    label: "CV 4心",
+    items: [
+      { s: "2sq",   d: 12.0 },
+      { s: "3.5sq", d: 13.5 },
+      { s: "5.5sq", d: 16.0 },
+      { s: "8sq",   d: 17.0 },
+      { s: "14sq",  d: 19.0 },
+      { s: "22sq",  d: 23.0 },
+      { s: "38sq",  d: 28.0 },
+      { s: "60sq",  d: 35.0 },
+      { s: "100sq", d: 44.0 },
+      { s: "150sq", d: 51.0 },
+    ],
+  },
+  "CVD": {
+    label: "CVD(2心より・デュプレックス)",
+    mult: 2,
+    items: [
+      { s: "8sq",   d: 8.6 },
+      { s: "14sq",  d: 9.4 },
+      { s: "22sq",  d: 11.0 },
+      { s: "38sq",  d: 13.0 },
+      { s: "60sq",  d: 15.5 },
+      { s: "100sq", d: 19.0 },
+      { s: "150sq", d: 22.0 },
+      { s: "200sq", d: 26.0 },
+      { s: "250sq", d: 28.0 },
+    ],
+  },
+  "CVT": {
+    label: "CVT(3心より・トリプレックス)",
+    mult: 3,
+    items: [
+      { s: "8sq",   d: 8.6 },
+      { s: "14sq",  d: 9.4 },
+      { s: "22sq",  d: 11.0 },
+      { s: "38sq",  d: 13.0 },
+      { s: "60sq",  d: 15.5 },
+      { s: "100sq", d: 19.0 },
+      { s: "150sq", d: 22.0 },
+      { s: "200sq", d: 26.0 },
+      { s: "250sq", d: 28.0 },
+      { s: "325sq", d: 31.0 },
+      { s: "400sq", d: 34.0 },
+      { s: "500sq", d: 38.0 },
+    ],
+  },
+  "CVQ": {
+    label: "CVQ(4心より・カッド)",
+    mult: 4,
+    items: [
+      { s: "14sq",  d: 9.4 },
+      { s: "22sq",  d: 11.0 },
+      { s: "38sq",  d: 13.0 },
+      { s: "60sq",  d: 15.5 },
+      { s: "100sq", d: 19.0 },
+      { s: "150sq", d: 22.0 },
+    ],
+  },
+  "CVV": {
+    label: "CVV(制御ケーブル)",
+    items: [
+      { s: "1.25sq 2C",  d: 9.4 },
+      { s: "1.25sq 3C",  d: 9.9 },
+      { s: "1.25sq 4C",  d: 11.0 },
+      { s: "1.25sq 5C",  d: 11.5 },
+      { s: "1.25sq 7C",  d: 12.5 },
+      { s: "1.25sq 10C", d: 15.5 },
+      { s: "1.25sq 15C", d: 17.0 },
+      { s: "1.25sq 20C", d: 19.0 },
+      { s: "1.25sq 30C", d: 23.0 },
+      { s: "2sq 2C",     d: 10.5 },
+      { s: "2sq 3C",     d: 11.0 },
+      { s: "2sq 4C",     d: 12.0 },
+      { s: "2sq 5C",     d: 13.0 },
+      { s: "2sq 7C",     d: 14.0 },
+      { s: "2sq 10C",    d: 17.5 },
+      { s: "2sq 15C",    d: 19.0 },
+      { s: "2sq 20C",    d: 22.0 },
+      { s: "2sq 30C",    d: 26.0 },
+      { s: "3.5sq 2C",   d: 11.5 },
+      { s: "3.5sq 3C",   d: 12.5 },
+      { s: "5.5sq 2C",   d: 13.5 },
+      { s: "5.5sq 3C",   d: 14.5 },
+      { s: "8sq 2C",     d: 15.5 },
+      { s: "8sq 3C",     d: 16.5 },
+      { s: "14sq 2C",    d: 19.0 },
+      { s: "22sq 2C",    d: 23.0 },
+    ],
+  },
+  "EMCEE": {
+    label: "EM-CEE(エコ制御ケーブル)",
+    items: [
+      { s: "1.25sq 2C",  d: 9.4 },
+      { s: "1.25sq 3C",  d: 9.9 },
+      { s: "1.25sq 4C",  d: 11.0 },
+      { s: "1.25sq 7C",  d: 12.5 },
+      { s: "1.25sq 10C", d: 15.5 },
+      { s: "2sq 2C",     d: 10.5 },
+      { s: "2sq 3C",     d: 11.0 },
+      { s: "2sq 4C",     d: 12.0 },
+      { s: "2sq 5C",     d: 13.0 },
+      { s: "2sq 7C",     d: 14.0 },
+      { s: "2sq 10C",    d: 17.5 },
+      { s: "2sq 15C",    d: 19.0 },
+      { s: "2sq 20C",    d: 22.0 },
+      { s: "2sq 30C",    d: 26.0 },
+      { s: "5.5sq 2C",   d: 13.5 },
+      { s: "5.5sq 3C",   d: 14.5 },
+    ],
+  },
+  "OPT": {
+    label: "光ケーブル",
+    items: [
+      { s: "インドア 2心",        d: 4.0 },
+      { s: "SM 4心(屋外)",       d: 8.0 },
+      { s: "SM 8心(屋外)",       d: 10.0 },
+      { s: "SM 12心(屋外)",      d: 11.0 },
+      { s: "SM 24心(屋外)",      d: 13.0 },
+      { s: "SM 48心(屋外)",      d: 15.0 },
+      { s: "SM 100心(屋外)",     d: 19.0 },
+      { s: "ドロップ 1〜2心(平型)", w: 5.3, h: 2.0 },
+    ],
+  },
+  "AE": {
+    label: "警報用ケーブル(AE)",
+    items: [
+      { s: "AE 0.9mm 2C", d: 4.7 },
+      { s: "AE 0.9mm 3C", d: 5.0 },
+      { s: "AE 0.9mm 4C", d: 5.6 },
+      { s: "AE 0.9mm 6C", d: 6.2 },
+      { s: "AE 0.9mm 8C", d: 7.0 },
+      { s: "AE 1.2mm 2C", d: 5.4 },
+      { s: "AE 1.2mm 4C", d: 6.5 },
+    ],
+  },
+  "FCPEV": {
+    label: "FCPEV(通信・信号)",
+    items: [
+      { s: "0.65mm 2P",  d: 5.4 },
+      { s: "0.65mm 5P",  d: 6.7 },
+      { s: "0.65mm 10P", d: 8.2 },
+      { s: "0.9mm 1P",  d: 4.8 },
+      { s: "0.9mm 2P",  d: 6.5 },
+      { s: "0.9mm 3P",  d: 6.8 },
+      { s: "0.9mm 5P",  d: 8.2 },
+      { s: "0.9mm 7P",  d: 9.0 },
+      { s: "0.9mm 10P", d: 10.2 },
+      { s: "0.9mm 15P", d: 12.4 },
+      { s: "0.9mm 20P", d: 14.1 },
+      { s: "0.9mm 30P", d: 17.0 },
+      { s: "1.2mm 2P",  d: 7.6 },
+      { s: "1.2mm 5P",  d: 10.2 },
+      { s: "1.2mm 10P", d: 13.6 },
+    ],
+  },
+  "CPEV": {
+    label: "CPEV(市内対通信ケーブル)",
+    items: [
+      { s: "0.9mm 1P",  d: 6.0 },
+      { s: "0.9mm 2P",  d: 7.5 },
+      { s: "0.9mm 3P",  d: 8.0 },
+      { s: "0.9mm 5P",  d: 9.5 },
+      { s: "0.9mm 10P", d: 12.5 },
+      { s: "0.9mm 20P", d: 16.5 },
+      { s: "0.9mm 30P", d: 19.5 },
+    ],
+  },
+  "LAN": {
+    label: "LANケーブル",
+    items: [
+      { s: "Cat5e",        d: 5.2 },
+      { s: "Cat6",         d: 6.2 },
+      { s: "Cat6A",        d: 7.5 },
+      { s: "屋外用 Cat5e", d: 6.8 },
+    ],
+  },
+  "COAX": {
+    label: "同軸ケーブル",
+    items: [
+      { s: "3D-2V",  d: 5.4 },
+      { s: "5D-2V",  d: 7.5 },
+      { s: "5D-FB",  d: 7.6 },
+      { s: "8D-2V",  d: 11.1 },
+      { s: "10D-2V", d: 13.1 },
+      { s: "5C-FB",  d: 7.7 },
+    ],
+  },
+  "CUSTOM_C": {
+    label: "カスタム(円形)",
+    custom: true,
+    items: [ { s: "任意", d: 10.0 } ],
+  },
+  "CUSTOM_F": {
+    label: "カスタム(平型)",
+    custom: true,
+    items: [ { s: "任意", w: 10.0, h: 5.0 } ],
+  },
+};
+
+/* ================= ケーブル解説(ⓘボタンで表示) ================= */
+const CABLE_INFO = {
+  IV:    "【600Vビニル絶縁電線】屋内配線の最も基本的な絶縁電線。シース(外装)がないため、必ず電線管・ダクト・盤内などに収めて使用する。許容温度60℃。接地線(緑)としてもおなじみ。",
+  HIV:   "【二種ビニル絶縁電線】IVの耐熱グレード版(許容温度75℃)。消防設備の耐熱配線や盤内配線に使われる。近年はエコ電線(EM-IE等)への置き換えが進んでいる。",
+  EMIE:  "【600V耐燃性ポリエチレン絶縁電線(エコ電線)】IV相当のエコマテリアル版。燃えてもハロゲンガス・有毒ガスを出さない。公共工事・通信キャリア物件では標準指定されることが多い。許容温度75℃。",
+  VVF:   "【600Vビニル絶縁ビニルシースケーブル平形】住宅・建築物の屋内配線の定番。シース付きなので電線管に入れずに転がし・ステープル留め配線ができる。屋外露出や埋設には不向き。",
+  CV1:   "【600V架橋ポリエチレン絶縁ビニルシースケーブル(単心)】許容温度90℃で許容電流が大きい低圧幹線の主力ケーブル。単心は大電流幹線で複数並べて使う。屋内・屋外・直埋設まで幅広く使える。",
+  CV2:   "【CV 2心】単相2線式の電源送りに。丸形なので管通線しやすい。屋外・埋設OK、シース付きでそのままケーブルラック配線も可能。",
+  CV3:   "【CV 3心】三相3線式・単相3線式の電源幹線の定番。基地局の電源引込・分電盤2次側などで最もよく登場する。",
+  CV4:   "【CV 4心】三相4線式や、3線+接地線を1本にまとめたい回路に。4心のうち1心を中性線または接地線として使用する場合の許容電流表が適用される。",
+  CVD:   "【CVデュプレックス】CV単心2本のより合わせ。単相2線用。丸形2心より放熱が良く許容電流が大きい・軽い・端末処理が楽、と利点が多い。占積率は単心2本分で計算する。",
+  CVT:   "【CVトリプレックス】CV単心3本のより合わせ。三相幹線の実質標準で、丸形3心(CV3心)より許容電流が大きく施工性も良い。占積率は単心3本分で計算する(内線規程)。",
+  CVQ:   "【CVカッド】CV単心4本のより合わせ。三相4線式や単相3線+接地など4線が必要な回路に。占積率は単心4本分で計算する。",
+  CVV:   "【制御用ビニル絶縁ビニルシースケーブル】動力盤・制御盤の操作回路、表示灯、警報接点など小電流の制御信号用多心ケーブル。電力用CVと違い許容温度60℃なので幹線には使わない。",
+  EMCEE: "【制御用エコケーブル】CVVのエコマテリアル版(EM-CEE)。公共・キャリア物件の制御回路で指定されることが多い。シールド付きが必要な場合はEM-CEE-S。",
+  OPT:   "【光ファイバケーブル】SM(シングルモード)は長距離・通信キャリア系、MM(マルチモード)は構内・機器間の短距離用。外径はファイバ種別でなく心数と外装構造で決まる。基地局では伝送路引込(フロントホール/バックホール)に使用。",
+  AE:    "【警報用ポリエチレン絶縁ケーブル】自動火災報知設備・非常警報・防犯など小勢力回路(60V以下)の警報・信号用。導体0.65〜1.2mm。耐熱性が必要な箇所はHP(小勢力回路用耐熱電線)を使う。",
+  FCPEV: "【遮へい付市内対ポリエチレン絶縁ケーブル】CPEVにアルミテープ遮へい(F)を付けたもの。誘導ノイズを嫌う信号・計装・遠制・警報信号回線に。対(P)単位で心数を数える。",
+  CPEV:  "【市内対ポリエチレン絶縁ビニルシースケーブル】電話・インターホン・呼出・信号など弱電通信の定番対撚りケーブル。ノイズ環境が悪い場所は遮へい付きのFCPEVを選ぶ。",
+  LAN:   "【LANケーブル(UTP)】Cat5e=1Gbps、Cat6=1G(短距離10G)、Cat6A=10Gbps対応。屋外ルートは耐候シースの屋外用を使い、雷サージ対策も検討する。基地局では監視装置・ルータ間などに。",
+  COAX:  "【同軸ケーブル】D系(3D/5D/8D/10D-2V)は50Ω系で無線機のアンテナ給電線・GPS引込用。数字(D)が大きいほど太く低損失。C系(5C-FB)は75Ω系でTV受信用。用途でインピーダンスを間違えないこと。",
+  CUSTOM_C: "リストにない丸形ケーブル用。品名とカタログの仕上外径を入力してください。",
+  CUSTOM_F: "リストにない平形ケーブル用。品名とカタログの幅×厚を入力してください(断面積=幅×厚)。",
+};
+
+/* ================= 電線管データ(内径mm・参考値) =================
+   使用頻度順。show:true が標準表示、それ以外はトグルで表示 */
+const CONDUIT_DB = [
+  { name: "PF管",                  show: true,  sizes: [["PF14",14],["PF16",16],["PF22",22],["PF28",28],["PF36",36],["PF42",42]] },
+  { name: "硬質ビニル電線管(VE管)", show: true,  sizes: [["VE14",14],["VE16",18],["VE22",22],["VE28",28],["VE36",35],["VE42",40],["VE54",51],["VE70",67],["VE82",78]] },
+  { name: "厚鋼電線管(G管)",       show: false, sizes: [["G16",16.4],["G22",21.9],["G28",28.3],["G36",36.9],["G42",42.8],["G54",54.0],["G70",69.6],["G82",82.3],["G92",93.7],["G104",106.4]] },
+  { name: "FEP(波付硬質合成樹脂管)", show: false, sizes: [["FEP30",30],["FEP40",40],["FEP50",50],["FEP65",65],["FEP80",80],["FEP100",100],["FEP125",125],["FEP150",150]] },
+  { name: "薄鋼電線管(C管)",       show: false, sizes: [["C19",15.9],["C25",22.2],["C31",28.6],["C39",34.9],["C51",47.6],["C63",59.5],["C75",72.2]] },
+  { name: "ねじなし電線管(E管)",   show: false, sizes: [["E19",16.7],["E25",23.0],["E31",29.0],["E39",35.3],["E51",48.0],["E63",60.3],["E75",72.6]] },
+  { name: "CD管",                  show: false, sizes: [["CD14",14],["CD16",16],["CD22",22],["CD28",28],["CD36",36],["CD42",42]] },
+];
+
+/* ================= 状態 ================= */
+const LS_KEY = "cable-fill-calc-v2";
+let rows = [];          // {cat, sizeIdx, count, d, w, h, name}
+let limitMode = "32";   // "32" | "48" | "custom"
+let visiblePipes = CONDUIT_DB.filter(s => s.show).map(s => s.name); // 表示する管種名
+
+/* プルダウンの表示順(よく使うCV系を先頭に) */
+const CAT_ORDER = ["CV2","CV3","CV4","CV1","CVT","CVD","CVQ","IV","HIV","EMIE","VVF","CVV","EMCEE","OPT","AE","FCPEV","CPEV","LAN","COAX","CUSTOM_C","CUSTOM_F"];
+
+/* 5.5sqがあるケーブルは5.5sqを初期選択 */
+function defaultSizeIdx(cat) {
+  const i = CABLE_DB[cat].items.findIndex(it => it.s.indexOf("5.5sq") === 0);
+  return i >= 0 ? i : 0;
+}
+function defaultRow() {
+  const idx = defaultSizeIdx("CV2");
+  return { cat: "CV2", sizeIdx: idx, count: 1, ...dimsOf("CV2", idx), name: "" };
+}
+function dimsOf(cat, idx) {
+  const it = CABLE_DB[cat].items[idx];
+  return it.w !== undefined ? { w: it.w, h: it.h, d: undefined } : { d: it.d, w: undefined, h: undefined };
+}
+function rowArea(r) {
+  let a;
+  if (r.w !== undefined && r.w !== null) a = r.w * r.h;
+  else a = Math.PI / 4 * r.d * r.d;
+  if (CABLE_DB[r.cat].mult) a *= CABLE_DB[r.cat].mult;
+  return a * r.count;
+}
+function limitPct() {
+  if (limitMode === "custom") {
+    const v = parseFloat(document.getElementById("customPct").value);
+    return (isFinite(v) && v > 0) ? v : 40;
+  }
+  return parseFloat(limitMode);
+}
+
+/* ================= 描画 ================= */
+const tbody = document.getElementById("cableRows");
+
+function render() {
+  renderRows();
+  renderResults();
+  save();
+}
+
+function renderRows() {
+  tbody.innerHTML = "";
+  rows.forEach((r, i) => {
+    const tr = document.createElement("tr");
+    const cab = CABLE_DB[r.cat];
+
+    // 種類
+    const tdCat = document.createElement("td");
+    const selCat = document.createElement("select");
+    CAT_ORDER.forEach(key => {
+      const o = new Option(CABLE_DB[key].label, key, false, key === r.cat);
+      selCat.add(o);
+    });
+    selCat.onchange = () => {
+      r.cat = selCat.value; r.name = "";
+      r.sizeIdx = defaultSizeIdx(r.cat);
+      Object.assign(r, dimsOf(r.cat, r.sizeIdx));
+      r.showInfo = true; // 種類を変えたら解説を自動表示
+      render();
+    };
+    tdCat.appendChild(selCat);
+
+    // 解説トグル
+    const bInfo = document.createElement("button");
+    bInfo.className = "info-btn" + (r.showInfo ? " on" : "");
+    bInfo.textContent = "ⓘ";
+    bInfo.title = "このケーブルの用途・概要を表示";
+    bInfo.onclick = () => { r.showInfo = !r.showInfo; render(); };
+    tdCat.appendChild(bInfo);
+
+    // サイズ / 品名
+    const tdSize = document.createElement("td");
+    if (cab.custom) {
+      const inp = document.createElement("input");
+      inp.type = "text"; inp.className = "name-input";
+      inp.placeholder = "品名(任意)"; inp.value = r.name || "";
+      inp.onchange = () => { r.name = inp.value; save(); };
+      tdSize.appendChild(inp);
+    } else {
+      const selSize = document.createElement("select");
+      cab.items.forEach((it, idx) => selSize.add(new Option(it.s, idx, false, idx === r.sizeIdx)));
+      selSize.onchange = () => {
+        r.sizeIdx = +selSize.value;
+        Object.assign(r, dimsOf(r.cat, r.sizeIdx));
+        render();
+      };
+      tdSize.appendChild(selSize);
+    }
+
+    // 外径
+    const tdD = document.createElement("td");
+    if (r.w !== undefined && r.w !== null) {
+      const iw = numInput(r.w, v => { r.w = v; render(); }, 46);
+      const ih = numInput(r.h, v => { r.h = v; render(); }, 46);
+      tdD.append(iw, document.createTextNode(" × "), ih);
+    } else {
+      const idm = numInput(r.d, v => { r.d = v; render(); }, 70);
+      tdD.appendChild(idm);
+      if (cab.mult) {
+        const sp = document.createElement("span");
+        sp.textContent = " (単心)";
+        sp.style.cssText = "font-size:11px;color:var(--sub)";
+        tdD.appendChild(sp);
+      }
+    }
+
+    // 条数(1〜10はプルダウン、それ以上は手入力に切替)
+    const tdN = document.createElement("td");
+    const selN = document.createElement("select");
+    for (let i = 1; i <= 10; i++) selN.add(new Option(i, i, false, r.count === i));
+    if (r.count > 10) selN.add(new Option(r.count, r.count, false, true));
+    selN.add(new Option("11以上…", "manual"));
+    selN.onchange = () => {
+      if (selN.value === "manual") {
+        const inN = numInput(r.count, v => { r.count = Math.max(1, Math.round(v)); render(); }, 60);
+        inN.min = 1; inN.step = 1;
+        selN.replaceWith(inN);
+        inN.focus(); inN.select();
+      } else {
+        r.count = +selN.value;
+        render();
+      }
+    };
+    tdN.appendChild(selN);
+
+    // 断面積
+    const tdA = document.createElement("td");
+    tdA.className = "area-cell";
+    tdA.textContent = rowArea(r).toFixed(1);
+
+    // 削除
+    const tdDel = document.createElement("td");
+    const bDel = document.createElement("button");
+    bDel.className = "del"; bDel.textContent = "削除";
+    bDel.onclick = () => { rows.splice(i, 1); render(); };
+    tdDel.appendChild(bDel);
+
+    tr.append(tdCat, tdSize, tdD, tdN, tdA, tdDel);
+    tbody.appendChild(tr);
+
+    // 解説行
+    if (r.showInfo && CABLE_INFO[r.cat]) {
+      const trInfo = document.createElement("tr");
+      trInfo.className = "info-row";
+      const td = document.createElement("td");
+      td.colSpan = 6;
+      td.textContent = CABLE_INFO[r.cat];
+      trInfo.appendChild(td);
+      tbody.appendChild(trInfo);
+    }
+  });
+
+  const total = rows.reduce((s, r) => s + rowArea(r), 0);
+  const count = rows.reduce((s, r) => s + r.count, 0);
+  document.getElementById("totalArea").textContent = total.toFixed(1);
+  document.getElementById("totalCount").textContent = count;
+}
+
+function numInput(val, onchange, width) {
+  const el = document.createElement("input");
+  el.type = "number"; el.step = "0.1"; el.min = "0.1";
+  el.value = val; el.style.width = width + "px";
+  el.onchange = () => {
+    const v = parseFloat(el.value);
+    if (isFinite(v) && v > 0) onchange(v); else el.value = val;
+  };
+  return el;
+}
+
+function renderPipeToggle() {
+  const bar = document.getElementById("pipeToggle");
+  bar.innerHTML = "";
+  CONDUIT_DB.forEach(series => {
+    const on = visiblePipes.includes(series.name);
+    const label = document.createElement("label");
+    label.classList.toggle("active", on);
+    label.textContent = series.name;
+    label.onclick = () => {
+      if (on) visiblePipes = visiblePipes.filter(n => n !== series.name);
+      else visiblePipes.push(series.name);
+      renderPipeToggle();
+      renderResults();
+      save();
+    };
+    bar.appendChild(label);
+  });
+}
+
+function renderResults() {
+  const box = document.getElementById("results");
+  const total = rows.reduce((s, r) => s + rowArea(r), 0);
+  if (total <= 0) {
+    box.innerHTML = '<p class="empty-msg">ケーブルを追加すると計算結果が表示されます。</p>';
+    return;
+  }
+  if (visiblePipes.length === 0) {
+    box.innerHTML = '<p class="empty-msg">表示する管種が選択されていません。上のボタンで管種を選んでください。</p>';
+    return;
+  }
+  const lim = limitPct();
+  box.innerHTML = "";
+  CONDUIT_DB.filter(s => visiblePipes.includes(s.name)).forEach(series => {
+    const div = document.createElement("div");
+    div.className = "series-block";
+
+    let bestIdx = -1;
+    const fills = series.sizes.map(([nm, id], idx) => {
+      const inner = Math.PI / 4 * id * id;
+      const pct = total / inner * 100;
+      if (bestIdx < 0 && pct <= lim) bestIdx = idx;
+      return pct;
+    });
+
+    const head = document.createElement("div");
+    head.className = "series-head";
+    const sn = document.createElement("span");
+    sn.className = "sname"; sn.textContent = series.name;
+    head.appendChild(sn);
+    if (bestIdx >= 0) {
+      const rec = document.createElement("span");
+      rec.className = "rec";
+      rec.innerHTML = `推奨: <b>${series.sizes[bestIdx][0]}</b>(占積率 ${fills[bestIdx].toFixed(1)}%)`;
+      head.appendChild(rec);
+    } else {
+      const no = document.createElement("span");
+      no.className = "none";
+      no.textContent = "適合サイズなし ─ 複数条化または大口径管の検討が必要";
+      head.appendChild(no);
+    }
+
+    const chips = document.createElement("div");
+    chips.className = "chips";
+    series.sizes.forEach(([nm], idx) => {
+      const c = document.createElement("div");
+      const pct = fills[idx];
+      c.className = "chip " + (pct <= lim ? "ok" : "ng") + (idx === bestIdx ? " best" : "");
+      c.innerHTML = (idx === bestIdx ? '<span class="badge">★推奨</span>' : "") +
+        nm + '<span class="pct">' + (pct >= 1000 ? "999+" : pct.toFixed(1)) + "%</span>";
+      chips.appendChild(c);
+    });
+
+    div.append(head, chips);
+    box.appendChild(div);
+  });
+}
+
+function renderSpecTable() {
+  const wrap = document.getElementById("specTable");
+  let html = "";
+  CONDUIT_DB.forEach(series => {
+    html += `<table><caption style="text-align:left;font-weight:700;padding:6px 0 2px">${series.name}</caption><tr><th>呼び</th>`;
+    series.sizes.forEach(([nm]) => html += `<th>${nm}</th>`);
+    html += "</tr><tr><td>内径 mm</td>";
+    series.sizes.forEach(([, id]) => html += `<td>${id}</td>`);
+    html += "</tr><tr><td>内断面積 mm²</td>";
+    series.sizes.forEach(([, id]) => html += `<td>${(Math.PI/4*id*id).toFixed(0)}</td>`);
+    html += "</tr></table>";
+  });
+  wrap.innerHTML = html;
+}
+
+/* ================= 占積率上限UI ================= */
+function syncLimitUI() {
+  document.querySelectorAll("#limitGroup label").forEach(l => {
+    const v = l.dataset.v;
+    const on = v === limitMode;
+    l.classList.toggle("active", on);
+    l.querySelector("input[type=radio]").checked = on;
+  });
+}
+document.querySelectorAll("#limitGroup input[type=radio]").forEach(rb => {
+  rb.addEventListener("change", () => { limitMode = rb.value; syncLimitUI(); render(); });
+});
+document.getElementById("customPct").addEventListener("change", () => {
+  limitMode = "custom"; syncLimitUI(); render();
+});
+document.getElementById("customPct").addEventListener("click", e => e.stopPropagation());
+
+/* ================= 保存・復元 =================
+   ページを開くたびに毎回リセットする仕様のため、保存・復元は行わない(あえての no-op)。 */
+function save() {}
+function load() {}
+
+/* ================= ボタン ================= */
+document.getElementById("addRow").onclick = () => { rows.push(defaultRow()); render(); };
+document.getElementById("resetBtn").onclick = () => {
+  if (confirm("入力内容を全てクリアしますか?")) {
+    rows = []; limitMode = "32";
+    visiblePipes = CONDUIT_DB.filter(s => s.show).map(s => s.name);
+    pbRows = [pbDefaultRow()]; pbMode = "straight";
+    syncLimitUI(); syncPbModeUI(); renderPipeToggle(); render(); renderPb();
+  }
+};
+document.getElementById("printBtn").onclick = () => window.print();
+
+/* ================= プルボックス選定 ================= */
+let pbRows = [];               // {name(電線管名), count}
+let pbMode = "straight";       // "straight" | "angle"
+const PB_STD = [100,150,200,250,300,350,400,450,500,600,700,800,900,1000,1200];
+const PB_DEPTH_STD = [100,150,200,250,300];
+
+function pbNominal(name) {          // "G22"→22, "PF16"→16 の呼び径
+  const m = name.match(/\d+/);
+  return m ? parseInt(m[0], 10) : 0;
+}
+function roundUpTo(v, arr) {
+  for (const s of arr) if (s >= v) return s;
+  return Math.ceil(v / 100) * 100;  // 表の最大を超えたら100mm単位で切上げ
+}
+function pbDefaultRow() {
+  const first = CONDUIT_DB.find(s => s.show) || CONDUIT_DB[0];
+  return { name: first.name, sizeIdx: 0, count: 1 };
+}
+
+const pbTbody = document.getElementById("pbRows");
+function renderPbRows() {
+  pbTbody.innerHTML = "";
+  pbRows.forEach((r, i) => {
+    const series = CONDUIT_DB.find(s => s.name === r.name) || CONDUIT_DB[0];
+    const tr = document.createElement("tr");
+
+    // 管種
+    const tdT = document.createElement("td");
+    const selT = document.createElement("select");
+    CONDUIT_DB.forEach(s => selT.add(new Option(s.name, s.name, false, s.name === r.name)));
+    selT.onchange = () => { r.name = selT.value; r.sizeIdx = 0; renderPb(); };
+    tdT.appendChild(selT);
+
+    // 呼び
+    const tdS = document.createElement("td");
+    const selS = document.createElement("select");
+    series.sizes.forEach((sz, idx) => selS.add(new Option(sz[0], idx, false, idx === r.sizeIdx)));
+    selS.onchange = () => { r.sizeIdx = +selS.value; renderPb(); };
+    tdS.appendChild(selS);
+
+    // 本数
+    const tdN = document.createElement("td");
+    const selN = document.createElement("select");
+    for (let k = 1; k <= 10; k++) selN.add(new Option(k, k, false, r.count === k));
+    if (r.count > 10) selN.add(new Option(r.count, r.count, false, true));
+    selN.add(new Option("11以上…", "manual"));
+    selN.onchange = () => {
+      if (selN.value === "manual") {
+        const inN = numInput(r.count, v => { r.count = Math.max(1, Math.round(v)); renderPb(); }, 60);
+        inN.min = 1; inN.step = 1; selN.replaceWith(inN); inN.focus(); inN.select();
+      } else { r.count = +selN.value; renderPb(); }
+    };
+    tdN.appendChild(selN);
+
+    // 削除
+    const tdDel = document.createElement("td");
+    const bDel = document.createElement("button");
+    bDel.className = "del"; bDel.textContent = "削除";
+    bDel.onclick = () => { pbRows.splice(i, 1); renderPb(); };
+    tdDel.appendChild(bDel);
+
+    tr.append(tdT, tdS, tdN, tdDel);
+    pbTbody.appendChild(tr);
+  });
+}
+
+function renderPbResult() {
+  const box = document.getElementById("pbResult");
+
+  // 全電線管の呼び径を本数展開して集める
+  const sizes = [];
+  pbRows.forEach(r => {
+    const series = CONDUIT_DB.find(s => s.name === r.name);
+    if (!series) return;
+    const nm = series.sizes[r.sizeIdx] ? series.sizes[r.sizeIdx][0] : series.sizes[0][0];
+    const nominal = pbNominal(nm);
+    for (let k = 0; k < r.count; k++) sizes.push(nominal);
+  });
+
+  if (sizes.length === 0) {
+    box.innerHTML = '<p class="empty-msg">電線管を追加すると必要なプルボックス寸法を計算します。</p>';
+    return;
+  }
+
+  sizes.sort((a, b) => b - a);
+  const dMax = sizes[0];
+  const sumOther = sizes.slice(1).reduce((s, v) => s + v, 0);
+  const sumAll = sizes.reduce((s, v) => s + v, 0);
+
+  let govLabel, govVal, formula, sideA, sideB;
+  if (pbMode === "straight") {
+    govVal = 8 * dMax;
+    govLabel = "引き通し方向の内のり長さ";
+    formula = `8 × ${dMax}(最大管の呼び) = <b>${govVal}mm 以上</b>`;
+    sideA = roundUpTo(govVal, PB_STD);                 // 長さ
+    sideB = roundUpTo(Math.max(dMax, sumAll), PB_STD); // 幅(管を並べる)
+  } else {
+    govVal = 6 * dMax + sumOther;
+    govLabel = "屈曲面の内のり寸法(縦・横とも)";
+    formula = `6 × ${dMax}(最大管) ＋ ${sumOther}(他の管の呼びの合計) = <b>${govVal}mm 以上</b>`;
+    sideA = roundUpTo(govVal, PB_STD);
+    sideB = sideA;
+  }
+  const depth = roundUpTo(dMax + 40, PB_DEPTH_STD);
+
+  box.innerHTML =
+    '<div class="total-bar" style="flex-direction:column;align-items:flex-start;gap:8px">' +
+      `<div>${govLabel}: <span class="big">${govVal}</span> mm 以上</div>` +
+      `<div style="font-size:12px;color:var(--sub)">計算式: ${formula}</div>` +
+      `<div style="margin-top:4px">推奨プルボックス(標準品への切上げ): ` +
+        `<b style="font-size:18px;color:var(--accent)">${sideA} × ${sideB} × 深さ${depth}</b> mm</div>` +
+      `<div style="font-size:12px;color:var(--sub)">収容する電線管: 計${sizes.length}本(最大 呼び${dMax})</div>` +
+    '</div>';
+}
+
+function renderPb() { renderPbRows(); renderPbResult(); }
+
+function syncPbModeUI() {
+  document.querySelectorAll("#pbModeGroup label").forEach(l => {
+    const on = l.dataset.m === pbMode;
+    l.classList.toggle("active", on);
+    l.querySelector("input[type=radio]").checked = on;
+  });
+}
+document.querySelectorAll("#pbModeGroup input[type=radio]").forEach(rb => {
+  rb.addEventListener("change", () => { pbMode = rb.value; syncPbModeUI(); renderPb(); });
+});
+document.getElementById("pbAddRow").onclick = () => { pbRows.push(pbDefaultRow()); renderPb(); };
+
+/* ================= 初期化 ================= */
+try { localStorage.removeItem(LS_KEY); localStorage.removeItem("cable-fill-calc-v1"); } catch (e) {}
+load();
+if (rows.length === 0) {
+  const iv5sq_idx = CABLE_DB["IV"].items.findIndex(it => it.s === "5.5sq");
+  rows = [
+    defaultRow(),
+    { cat: "IV", sizeIdx: iv5sq_idx >= 0 ? iv5sq_idx : 5, count: 1, ...dimsOf("IV", iv5sq_idx >= 0 ? iv5sq_idx : 5), name: "" }
+  ];
+}
+if (pbRows.length === 0) pbRows = [pbDefaultRow()];
+syncLimitUI();
+syncPbModeUI();
+renderPipeToggle();
+renderSpecTable();
+render();
+renderPb();
+
+/* PWA: Webサーバー経由(https)のときだけオフライン対応を有効化。file://直開きでも通常動作する */
+if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
+  navigator.serviceWorker.register("./sw.js").catch(() => {});
+}
+</script>
+</body>
+</html>

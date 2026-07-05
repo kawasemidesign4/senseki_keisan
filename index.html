@@ -1091,7 +1091,13 @@ document.getElementById("pbAddRow").onclick = () => { pbRows.push(pbDefaultRow()
 /* ================= 初期化 ================= */
 try { localStorage.removeItem(LS_KEY); localStorage.removeItem("cable-fill-calc-v1"); } catch (e) {}
 load();
-if (rows.length === 0) rows = [defaultRow()];
+if (rows.length === 0) {
+  const iv5sq_idx = CABLE_DB["IV"].items.findIndex(it => it.s === "5.5sq");
+  rows = [
+    defaultRow(),
+    { cat: "IV", sizeIdx: iv5sq_idx >= 0 ? iv5sq_idx : 5, count: 1, ...dimsOf("IV", iv5sq_idx >= 0 ? iv5sq_idx : 5), name: "" }
+  ];
+}
 if (pbRows.length === 0) pbRows = [pbDefaultRow()];
 syncLimitUI();
 syncPbModeUI();
